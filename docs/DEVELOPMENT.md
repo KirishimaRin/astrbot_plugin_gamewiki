@@ -23,7 +23,7 @@ wiki/assistant.py        命令意图解析与概览协调（每命令至多两�
 wiki/layout.py           跨游戏表格与正文排版
 wiki/limits.py           单用户/全局调用限制
 wiki/conversation.py     按会话与用户隔离的候选、已确认条目和过期回收
-wiki/games.py            六游戏档案表与别名配置解析
+wiki/games.py            七款游戏档案与条目昵称配置解析
 wiki/models.py           页面与分节数据结构
 tests/                   离线测试与合成 HTML 样例
 scripts/                 打包、在线验证及框架契约检查
@@ -60,7 +60,7 @@ python scripts/audit_sts2_queries.py --strict
 
 smoke 脚本只读访问原神 BWIKI；跨游戏 audit 读取明日方舟 PRTS 和其余游戏 BWIKI，尚不覆盖 AKEData 主源。测试昵称、突破总量、指定技能等级、书籍、七圣召唤和不存在词。输出存入本地 `research/live-smoke.json`，该目录不提交到 Git。断言是结构性的：检查正确形状的行/分节存在（如 `点按伤害 | 百分比`），不校验具体数值；BWIKI 编辑者正常调整数值不会误报，站点结构或模板变化才会使断言失败。确因站点改版需要更新时，修改 `scripts/smoke.py` 的 `PATTERNS` 与 `scripts/audit_categories.py` 的 `CASES`，并先在真实页面确认。
 
-CI 另含两个自动任务：`drift`（每周定时与手动触发）在云端连接上述 PRTS/BWIKI 来源运行两个脚本，站点改版当周即标红；`framework` 自动下载 AstrBot 4.5.7 与 4.29.3 wheel 执行契约检查，无需手工准备。`release` 在推送 `v*` 标签且全部矩阵与框架检查通过后打包并创建 GitHub Release。
+CI 的 `drift`（每周定时与手动触发）分 BWIKI、杀戮尖塔2、鸣潮三组实网检查，每组分别执行冒烟测试和覆盖审计。单个脚本失败不会阻止其他脚本执行，失败状态仍保留。杀戮尖塔2和鸣潮的覆盖审计默认只报告命中率，需结合日志判断具体用例。`framework` 自动下载 AstrBot 4.5.7 与 4.29.3 wheel 执行契约检查，无需手工准备。`release` 在推送 `v*` 标签且全部矩阵与框架检查通过后打包并创建 GitHub Release。
 
 跨类型脚本覆盖五款游戏、20 个查询的最终回复及工具证据，验证必需信息、无关信息、技术噪声和回复长度，结果保存到 `research/category-audit.json`。BWIKI 的 WAF 会间歇性拦截，脚本对每个用例间隔 3 秒并最多重试两次。HTTP 成功或命中标题只是接口检查，最终输出也必须通过内容断言。
 
@@ -76,7 +76,7 @@ python scripts/check_framework.py --version 4.5.7
 python scripts/check_framework.py --version 4.29.3
 ```
 
-脚本从官方 wheel 提取 `register_llm_tool` 和 `CommandFilter`，外部上下文使用隔离替身。检查四个工具 schema（包括 wiki_read.source）、七个游戏命令与 wikihelp、op 入口、全部旧命令失配、完整问题、帮助、英文管理参数和权限、会话白名单、单条完整消息发送、模型调用上限及卸载。完整服务验收使用下节步骤。
+脚本从官方 wheel 提取 `register_llm_tool` 和 `CommandFilter`，外部上下文使用隔离替身。检查五个工具 schema（包括 wiki_read.source）、七个游戏命令与 wikihelp、op 入口、默认别名及清空后的过滤器缓存、完整问题、帮助、英文管理参数和权限、会话白名单、单条完整消息发送、模型调用上限及卸载。完整服务验收使用下节步骤。
 
 ## 目标环境验收
 
@@ -86,7 +86,7 @@ python scripts/check_framework.py --version 4.29.3
 4. 自然语言询问角色技能、书籍和卡牌，检查工具调用与引用。
 5. 通过工具的 page_id 补读分节，检查追问。
 6. 重载插件，检查缓存保留、客户端关闭及后续查询。
-7. 检查 `/wikihelp` 统一帮助、七个游戏入口的帮助跳转及 `/op stats`、`/op clear-cache`，普通用户管理拒绝、未启用游戏提示与会话白名单；检查旧命令由本插件移除。
+7. 检查 `/wikihelp` 统一帮助、七个游戏入口的帮助跳转及 `/op stats`、`/op clear-cache`，普通用户管理拒绝、未启用游戏提示与会话白名单；检查中文别名与原指令共用权限，清空别名并重载后仅原指令生效。
 8. 临时选择不可用测试提供商，核对“原文摘录”降级；恢复原会话配置。配置变更前记录原值。
 9. 查询模糊名称得到候选后，通过命令编号和无前缀编号分别选择；换用户、换群、超过2分钟后不得复用。
 10. 确认条目后通过命令和无前缀消息追问技能或材料；检查目标提示、10分钟过期、新条目替换与跨游戏保护。普通用户仍受冷却/配额限制。

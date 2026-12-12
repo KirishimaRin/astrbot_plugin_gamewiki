@@ -149,10 +149,19 @@ async def main():
     filters = []
     registered = []
 
+    command_handlers = []
+
     def command(name, alias=None):
         def decorate(handler):
             registered.append((name, alias))
             filters.append(command_type(name, alias, SimpleNamespace(handler=handler)))
+            command_handlers.append(
+                SimpleNamespace(
+                    handler_name=handler.__name__,
+                    handler_module_path=handler.__module__,
+                    event_filters=[filters[-1]],
+                )
+            )
             return handler
 
         return decorate
@@ -213,6 +222,9 @@ async def main():
         )
         install_module("astrbot.api.star", Star=Star, Context=object)
         install_module("astrbot.core")
+        install_module(
+            "astrbot.core.star.star_handler", star_handlers_registry=command_handlers
+        )
         install_module("astrbot.core.utils")
         install_module(
             "astrbot.core.utils.astrbot_path", get_astrbot_data_path=lambda: directory
@@ -227,8 +239,21 @@ async def main():
         spec.loader.exec_module(module)
         plugin = module.GameWiki(
             object(),
-            {"user_cooldown_seconds": 0, "user_rate_limit": 0, "games": ["ys", "sr"]},
+            {
+                "user_cooldown_seconds": 0,
+                "user_rate_limit": 0,
+                "games": ["ys", "sr"],
+                "command_aliases": {"sr": "星铁、星穹铁道", "ww": "鸣潮"},
+            },
         )
+        # Exercise a warmed filter cache, as after a previous command listing.
+        assert not filters[1].filter(Event("星铁 流萤"), {})
+        await plugin.initialize()
+        assert not filters[1].filter(Event("星铁助手 流萤"), {})
+        assert not filters[6].filter(Event("鸣潮 今汐"), {})
+        not_awake = Event("星铁 流萤")
+        not_awake.is_at_or_wake_command = False
+        assert not filters[1].filter(not_awake, {})
         assert len(message_filters) == 1
         assert message_filters[0].event_filters[0].filter(Event("1"), {})
 
@@ -264,6 +289,8 @@ async def main():
         cases = (
             (0, plugin.wiki_command_ys, "ys 草神 突破 材料", "草神|突破 材料"),
             (1, plugin.wiki_command_sr, "sr 流萤 晋阶材料", "流萤|晋阶材料"),
+            (1, plugin.wiki_command_sr, "星铁 流萤 晋阶材料", "流萤|晋阶材料"),
+            (1, plugin.wiki_command_sr, "星穹铁道 流萤 晋阶材料", "流萤|晋阶材料"),
         )
         for filter_index, handler, text, expected in cases:
             event = Event(text)
@@ -368,6 +395,32 @@ async def main():
             assert [r async for r in handler(help_event)] == []
             assert help_event.sent == ["查看统一帮助：/wikihelp"]
 
+        # Exercise the actual schema defaults, including ark vs arknights.
+        schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+        aliases = {
+            code: row["default"]
+            for code, row in schema["command_aliases"]["items"].items()
+        }
+        plugin._command_aliases = aliases
+        await plugin.initialize()
+        for code, names in aliases.items():
+            for name in names.split("、"):
+                matches = [
+                    f.command_name
+                    for f in filters
+                    if f.filter(Event(f"{name} 测试"), {})
+                ]
+                assert matches == [module.PROFILES[code].command], (code, matches)
+                assert f"/{name}" in plugin._help_text()
+        plugin._command_aliases = {**aliases, "sr": ""}
+        await plugin.initialize()
+        assert not filters[1].filter(Event("星穹铁道 流萤"), {})
+        assert not filters[1].filter(Event("星铁 流萤"), {})
+        assert filters[1].filter(Event("sr 流萤"), {})
+        assert filters[3].filter(Event("方舟 阿米娅"), {})
+        plugin._command_aliases = aliases
+        await plugin.initialize()
+
         class ModelContext:
             calls = []
 
@@ -427,6 +480,8 @@ async def main():
         assert result["code"] == "game_disabled"
         assert len(plugin.context.calls) == 2, "tools must not call the overview model"
         await plugin.terminate()
+        assert not filters[1].filter(Event("星铁 流萤"), {})
+        assert filters[1].filter(Event("sr 流萤"), {})
         from unittest.mock import AsyncMock
 
         endfield = module.GameWiki(
@@ -459,7 +514,8 @@ async def main():
                     "llm_tool docstring Args format",
                     "real decorator schemas",
                     "real all-message decorator and event type filter",
-                    "seven game commands, wikihelp and op commands and removed aliases",
+                    "seven game commands, wikihelp and op commands",
+                    "configured aliases, wake gating, exact match and cache cleanup",
                     "multi-game commands and routing",
                     "multi-word command",
                     "formatted command sent once without result re-segmentation",

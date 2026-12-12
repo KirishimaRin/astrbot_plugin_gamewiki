@@ -7,7 +7,7 @@
 - 插件标识、仓库名、安装目录与 ZIP 根目录统一为 `astrbot_plugin_gamewiki`，入口类为 `GameWiki`。
 - 注册七个游戏指令 `ys`、`sr`、`zzz`、`ark`、`zmd`、`sts2`、`ww` 及统一帮助入口 `wikihelp`、管理入口 `op`；`ark` 的游戏代码为 `arknights`。`/op` 管理参数为 `stats`、`clear-cache`、`session`、`doctor`，帮助使用 `/wikihelp`。
 - `genshinimpactsearch` 仅用于识别旧持久化目录；旧原神 AI 工具 `genshin_wiki_search/read` 为兼容接口。不要将这些有效兼容代码当作遗留拼写删除。
-- 新配置默认全部五游戏启用；已有有效配置保留。会话白名单与管理员身份来自 AstrBot，管理员判断使用 `event.is_admin()`。
+- 新配置默认启用七款游戏；已有有效配置保留。游戏指令别名（`command_aliases`）沿用原命令过滤器，条目昵称（`game_aliases`）按游戏隔离并兼容旧版 `aliases`。会话白名单与管理员身份来自 AstrBot，管理员判断使用 `event.is_admin()`。
 - README 描述当前行为，CHANGELOG 记录已发布变更，ROADMAP 只列当前状态与待办。
 
 ## 来源与查询

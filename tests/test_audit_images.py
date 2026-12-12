@@ -65,9 +65,12 @@ def test_local_file_never_reaches_external_sender(tmp_path):
 
     asyncio.run(run())
     service = SpireCodexService(SimpleNamespace())
-    # Source-relative URLs are resolved to HTTP, never kept as local paths.
-    assert service._image_url("card", {"image_url_card": str(path)}).startswith(
-        "https://"
+    # Exercise both path styles on every host: a drive path is rejected,
+    # while a leading slash denotes a path on the configured remote origin.
+    assert service._image_url("card", {"image_url_card": r"C:\tmp\owned.png"}) == ""
+    assert (
+        service._image_url("card", {"image_url_card": "/tmp/owned.png"})
+        == f"{service.base}/tmp/owned.png"
     )
     assert (
         _figure_url(

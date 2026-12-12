@@ -43,6 +43,9 @@
   "games": {
     "description": "启用的游戏站点",
     "type": "list",
+    "render_type": "checkbox",
+    "options": ["ys", "sr", "zzz", "arknights", "zmd", "sts2", "ww"],
+    "labels": ["原神", "崩坏：星穹铁道", "绝区零", "明日方舟", "明日方舟：终末地", "杀戮尖塔2", "鸣潮"],
     "default": [
       "ys",
       "sr",
@@ -52,7 +55,104 @@
       "sts2",
       "ww"
     ],
-    "hint": "默认启用全部七款游戏。可用值：ys(原神)、sr(星穹铁道)、zzz(绝区零)、arknights(明日方舟)、zmd(终末地)、sts2(杀戮尖塔2)、ww(鸣潮)；已有配置保留，可按需删减。空列表或无有效游戏时回退为全部启用"
+    "hint": "勾选要启用的游戏。默认全部启用，全部取消勾选也会启用所有游戏。"
+  },
+  "command_aliases": {
+    "description": "游戏指令别名",
+    "type": "object",
+    "hint": "多个别名用顿号、逗号或空格分隔，无需加 /。清空某一行即可只用原指令。仅为已启用的游戏注册别名。",
+    "items": {
+      "ys": {
+        "description": "原神（/ys）",
+        "type": "string",
+        "default": "原神、原神百科"
+      },
+      "sr": {
+        "description": "崩坏：星穹铁道（/sr）",
+        "type": "string",
+        "default": "星铁、星穹铁道"
+      },
+      "zzz": {
+        "description": "绝区零（/zzz）",
+        "type": "string",
+        "default": "绝区零、绝区"
+      },
+      "arknights": {
+        "description": "明日方舟（/ark）",
+        "type": "string",
+        "default": "方舟、明日方舟"
+      },
+      "zmd": {
+        "description": "明日方舟：终末地（/zmd）",
+        "type": "string",
+        "default": "终末地、明日方舟终末地"
+      },
+      "sts2": {
+        "description": "杀戮尖塔2（/sts2）",
+        "type": "string",
+        "default": "杀戮尖塔2、尖塔2"
+      },
+      "ww": {
+        "description": "鸣潮（/ww）",
+        "type": "string",
+        "default": "鸣潮、鸣潮百科"
+      }
+    }
+  },
+  "game_aliases": {
+    "description": "自定义昵称",
+    "type": "object",
+    "hint": "每行填写“昵称=正式条目名”。同一条目的多个昵称用顿号或逗号分隔，例如：白菜、草神=纳西妲。仅在对应游戏内生效。",
+    "items": {
+      "ys": {
+        "description": "原神",
+        "type": "text",
+        "default": "",
+        "hint": "例如：白菜、草神=纳西妲"
+      },
+      "sr": {
+        "description": "崩坏：星穹铁道",
+        "type": "text",
+        "default": "",
+        "hint": "例如：萤宝、流萤酱=流萤"
+      },
+      "zzz": {
+        "description": "绝区零",
+        "type": "text",
+        "default": "",
+        "hint": "例如：鲨鱼妹、鲨鲨=艾莲"
+      },
+      "arknights": {
+        "description": "明日方舟",
+        "type": "text",
+        "default": "",
+        "hint": "例如：兔兔、小兔子=阿米娅"
+      },
+      "zmd": {
+        "description": "明日方舟：终末地",
+        "type": "text",
+        "default": "",
+        "hint": "例如：管管、老管=管理员"
+      },
+      "sts2": {
+        "description": "杀戮尖塔2",
+        "type": "text",
+        "default": "",
+        "hint": "例如：铁甲哥、战士=铁甲战士"
+      },
+      "ww": {
+        "description": "鸣潮",
+        "type": "text",
+        "default": "",
+        "hint": "例如：汐宝、小汐=今汐"
+      }
+    }
+  },
+  "aliases": {
+    "description": "旧版昵称映射",
+    "type": "list",
+    "default": [],
+    "invisible": true
   },
   "spire_codex_base": {
     "description": "Spire Codex 接口地址",
@@ -243,11 +343,6 @@
     "type": "list",
     "default": [],
     "hint": "留空表示全部会话可用；填入 unified_msg_origin（平台:类型:会话ID）只在这些会话启用"
-  },
-  "aliases": {
-    "description": "自定义昵称，每行 昵称=正式条目名",
-    "type": "list",
-    "default": []
   },
   "image_reply": {
     "description": "命令查询附条目图片",
