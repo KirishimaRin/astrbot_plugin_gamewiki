@@ -149,6 +149,37 @@ def test_alias_config_splits_global_and_per_game_entries():
     assert game_map == {"ys": {"牙膏": "珊瑚宫心海"}, "sr": {"刃": "刃"}}
 
 
+def test_multiline_aliases_handle_whitespace_separators_and_duplicates():
+    assert parse_alias_config(
+        None,
+        {
+            "ys": " 白菜 、草神， 小草, ,菜菜 ＝ 纳西妲 \r\n白菜=新条目\n龙王=那维莱特",
+            "sr": "白菜=流萤",
+        },
+    ) == (
+        {},
+        {
+            "ys": {
+                "白菜": "新条目",
+                "草神": "纳西妲",
+                "小草": "纳西妲",
+                "菜菜": "纳西妲",
+                "龙王": "那维莱特",
+            },
+            "sr": {"白菜": "流萤"},
+        },
+    )
+
+
+def test_bad_nickname_rows_do_not_hide_valid_overrides():
+    text = f"空= \n=空\n坏行\n{'长' * 61}、好=条目\n太长={'字' * 101}"
+    assert parse_alias_config([], {"unknown": "好=错", "ys": text, "sr": 123}) == (
+        {},
+        {"ys": {"好": "条目"}},
+    )
+    assert parse_alias_config(["ys:原名=保留"], []) == ({}, {"ys": {"原名": "保留"}})
+
+
 def test_user_alias_does_not_leak_across_games():
     global_map, game_map = parse_alias_config(["ys:草神=纳西妲"])
     assert "草神" not in global_map and "sr" not in game_map

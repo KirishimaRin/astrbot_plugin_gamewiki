@@ -25,10 +25,13 @@ PATTERNS = {
 
 
 async def main():
+    output_dir = Path(__file__).resolve().parents[1] / "research"
+    output_dir.mkdir(parents=True, exist_ok=True)
     records = []
     with tempfile.TemporaryDirectory() as directory:
-        client = WikiClient(Cache(Path(directory)))
-        service = QueryService(client)
+        # Pace live CI requests more conservatively than interactive queries.
+        client = WikiClient(Cache(Path(directory)), pace=5.0)
+        service = QueryService(client, timeout=60)
         try:
             cases = [
                 ("草神", "突破材料总量"),
@@ -48,9 +51,8 @@ async def main():
                     except Exception as exc:  # noqa: BLE001
                         last_error = exc
                         if attempt < 2:
-                            await asyncio.sleep(8)
-                assert result is not None, (query, last_error)
-                result = result
+                            await asyncio.sleep(30 * (attempt + 1))
+                assert result is not None, (query, question, last_error)
                 records.append(
                     {
                         "query": query,
@@ -92,9 +94,7 @@ async def main():
                     "本条目介绍",
                 )
             )
-            (
-                Path(__file__).resolve().parents[1] / "research/command-preview.txt"
-            ).write_text(excerpt, encoding="utf-8")
+            (output_dir / "command-preview.txt").write_text(excerpt, encoding="utf-8")
             assert records[3]["result"]["title"] == "卡牌：纳西妲"
             assert records[4]["result"]["status"] == "not_found"
             cold = client.stats()["upstream_requests"]
@@ -118,7 +118,7 @@ async def main():
         "warm_median_ms": round(statistics.median(warm) * 1000, 2),
         "warm_max_ms": round(max(warm) * 1000, 2),
     }
-    destination = Path(__file__).resolve().parents[1] / "research" / "live-smoke.json"
+    destination = output_dir / "live-smoke.json"
     destination.write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )

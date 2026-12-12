@@ -98,11 +98,9 @@ async def main(strict=False, threshold=0.8):
     cache = Cache(CACHE_DIR)
     kuro = KuroBbsClient(cache, timeout=15)
     kuro_service = KuroBbsService(kuro, timeout=30)
-    bwiki = QueryService(
-        WikiClient(cache, timeout=15, game="ww", source="bwiki"),
-        profile=PROFILES["ww"],
-    )
-    service = WuwaSources(kuro_service, bwiki, timeout=40)
+    client = WikiClient(cache, timeout=15, game="ww", source="bwiki", pace=5.0)
+    bwiki = QueryService(client, profile=PROFILES["ww"], timeout=60)
+    service = WuwaSources(kuro_service, bwiki, timeout=75)
     try:
         for query, question, expected in SEARCH_CASES:
             try:
@@ -163,6 +161,7 @@ async def main(strict=False, threshold=0.8):
             # BWIKI 的 WAF 对高频请求敏感；用例间稍作停顿。
             await asyncio.sleep(2.0)
     finally:
+        await client.close()
         await kuro.close()
 
     total = len(records)

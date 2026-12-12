@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -44,7 +45,9 @@ class GameWiki(Star):
             except (TypeError, ValueError):
                 return default
 
-        global_aliases, game_aliases = parse_alias_config(config.get("aliases", []))
+        global_aliases, game_aliases = parse_alias_config(
+            config.get("aliases", []), config.get("game_aliases")
+        )
         self.sessions = {
             s.strip()
             for s in config.get("enabled_sessions", [])
@@ -215,6 +218,62 @@ class GameWiki(Star):
             per_minute=int(number("global_rate_limit", 30, 0, 300)),
         )
         self.session_overrides = self._load_session_overrides(directory)
+        self._command_aliases = config.get("command_aliases")
+        self._bound_commands = {}
+
+    async def initialize(self):
+        """Attach aliases to the original handlers, retaining AstrBot's wake and permission checks."""
+        self._unbind_commands()
+        if not isinstance(self._command_aliases, dict) or not any(
+            self._command_aliases.values()
+        ):
+            return
+        from astrbot.core.star.star_handler import star_handlers_registry
+
+        commands = {}
+        taken = set()
+        for handler in star_handlers_registry:
+            for item in handler.event_filters:
+                if not hasattr(item, "get_complete_command_names"):
+                    continue
+                taken.update(
+                    name.casefold() for name in item.get_complete_command_names()
+                )
+                if handler.handler_module_path == __name__:
+                    commands[handler.handler_name] = item
+
+        for code in PROFILES:
+            raw = self._command_aliases.get(code)
+            if code not in self.services or not isinstance(raw, str) or not raw.strip():
+                continue
+            command = commands.get(f"wiki_command_{code}")
+            if command is None:
+                logger.warning("未找到 %s 的游戏指令，跳过别名配置", code)
+                continue
+            added = set()
+            for token in re.split(r"[\s,，、;；]+", raw):
+                name = token.lstrip("/／")
+                if not name or name in added:
+                    continue
+                if not re.fullmatch(r"[\w-]{1,32}", name) or name.isdecimal():
+                    logger.warning("忽略无效游戏指令别名：%r", name)
+                    continue
+                if name.casefold() in taken:
+                    logger.warning("游戏指令别名 /%s 已被占用，跳过 %s", name, code)
+                    continue
+                taken.add(name.casefold())
+                added.add(name)
+            if added:
+                command.alias.update(added)
+                # AstrBot caches complete command names after the first lookup.
+                command._cmpl_cmd_names = None
+                self._bound_commands[code] = (command, added)
+
+    def _unbind_commands(self):
+        for command, added in self._bound_commands.values():
+            command.alias.difference_update(added)
+            command._cmpl_cmd_names = None
+        self._bound_commands.clear()
 
     def _load_session_overrides(self, directory: Path) -> dict:
         path = directory / "session-overrides.json"
@@ -241,6 +300,7 @@ class GameWiki(Star):
         return True
 
     async def terminate(self):
+        self._unbind_commands()
         for client in self.clients:
             await client.close()
 
@@ -666,6 +726,11 @@ class GameWiki(Star):
         key = (event.unified_msg_origin, sender)
         state = self.conversations.get(key)
         text = event.message_str.strip()
+        if state and text and getattr(event, "is_at_or_wake_command", False):
+            # A configured command like /技能 must not also trigger a plain follow-up.
+            head = text.split(maxsplit=1)[0]
+            if any(head in cmd.alias for cmd, _ in self._bound_commands.values()):
+                return
         if state is None or not (
             (state.candidates and NUMBER.fullmatch(text)) or is_followup(text, state)
         ):
@@ -725,11 +790,18 @@ class GameWiki(Star):
             yield reply
 
     def _help_text(self):
-        games = "\n".join(
-            f"/{profile.command} {profile.name}"
-            for code, profile in PROFILES.items()
-            if code in self.services
-        )
+        lines = []
+        for code, profile in PROFILES.items():
+            if code not in self.services:
+                continue
+            line = f"/{profile.command} {profile.name}"
+            if code in self._bound_commands:
+                command, added = self._bound_commands[code]
+                aliases = sorted(added & command.alias)
+                if aliases:
+                    line += "（别名：" + "、".join(f"/{a}" for a in aliases) + "）"
+            lines.append(line)
+        games = "\n".join(lines)
         return (
             f"游戏指令：\n{games}\n\n"
             "查询：/游戏指令 名称或完整问题\n"
