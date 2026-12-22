@@ -146,6 +146,136 @@ def test_games_default_and_invalid_config_enable_all_games(plugin, config):
         asyncio.run(configured.terminate())
 
 
+def test_site_checkboxes_and_nickname_rows_follow_profile_order():
+    schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+    games = schema["games"]
+    assert games["type"] == "list" and games["render_type"] == "checkbox"
+    assert games["options"] == games["default"] == list(PROFILES)
+    assert games["labels"] == [p.name.replace(":", "：") for p in PROFILES.values()]
+    start = list(schema).index("games")
+    assert list(schema)[start : start + 3] == [
+        "games",
+        "command_aliases",
+        "game_aliases",
+    ]
+    group = schema["game_aliases"]
+    assert group["type"] == "object" and group["description"] == "自定义昵称"
+    rows = group["items"]
+    assert list(rows) == games["options"]
+    assert [row["description"] for row in rows.values()] == games["labels"]
+    assert all(row["type"] == "text" and row["default"] == "" for row in rows.values())
+    assert schema["aliases"]["invisible"] and schema["aliases"]["type"] == "list"
+
+
+def test_nicknames_apply_to_each_site_and_its_fallback(plugin):
+    _, _, module = plugin
+    config = {
+        "aliases": ["通用=旧条目", "同名=旧通用", "ys:同名=旧原神", "sr:旧称=流萤"],
+        "game_aliases": {
+            code: f"同名、别称={p.name}\n独有{code}=新条目"
+            for code, p in PROFILES.items()
+        },
+    }
+    instance = module.GameWiki(object(), config)
+    try:
+        for code, profile in PROFILES.items():
+            service = instance.services[code]
+            for source in (service, getattr(service, "fallback", service)):
+                assert source.aliases["通用"] == "旧条目"
+                assert source.aliases["同名"] == source.aliases["别称"] == profile.name
+                assert source.aliases[f"独有{code}"] == "新条目"
+                assert ("独有ys" in source.aliases) == (code == "ys")
+        assert instance.services["sr"].normalize("旧称") == "流萤"
+        assert instance.services["ys"].normalize("旧称") == "旧称"
+    finally:
+        asyncio.run(instance.terminate())
+
+
+def test_command_alias_fields_prefill_the_seven_example_pairs():
+    schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+    group = schema["command_aliases"]
+    assert group["type"] == "object" and group["description"] == "游戏指令别名"
+    assert list(group["items"]) == list(PROFILES)
+    assert [row["default"] for row in group["items"].values()] == [
+        "原神、原神百科",
+        "星铁、星穹铁道",
+        "绝区零、绝区",
+        "方舟、明日方舟",
+        "终末地、明日方舟终末地",
+        "杀戮尖塔2、尖塔2",
+        "鸣潮、鸣潮百科",
+    ]
+    for code, profile in PROFILES.items():
+        row = group["items"][code]
+        assert row["type"] == "string" and "hint" not in row
+        assert f"/{profile.command}）" in row["description"]
+
+
+def test_command_alias_conflicts_reload_and_followup(plugin, monkeypatch):
+    instance, Event, module = plugin
+
+    class Command:
+        def __init__(self, name, *aliases):
+            self.name = name
+            self.alias = set(aliases)
+
+        def get_complete_command_names(self):
+            return [self.name, *self.alias]
+
+    def handler(code, command, owner=module.__name__):
+        return SimpleNamespace(
+            handler_module_path=owner,
+            handler_name=f"wiki_command_{code}",
+            event_filters=[object(), command],
+        )
+
+    ys, sr, ww = Command("ys", "已有"), Command("sr"), Command("ww")
+    other = Command("外部", "外部别名")
+    registry = [
+        handler("ys", ys),
+        handler("sr", sr),
+        handler("ww", ww),
+        handler("op", Command("op")),
+        handler("help", Command("wikihelp", "wiki_help")),
+        handler("ys", other, "other.plugin"),
+    ]
+    monkeypatch.setitem(
+        sys.modules,
+        "astrbot.core.star.star_handler",
+        SimpleNamespace(star_handlers_registry=registry),
+    )
+    instance._command_aliases = {
+        "ys": "/原神、原神，技能; 共享, OP wiki_help sr 外部 外部别名 1 无效=名字",
+        "sr": "星铁 共享；／星穹铁道",
+        "ww": "鸣潮",
+    }
+
+    async def check():
+        await instance.initialize()
+        assert ys.alias == {"已有", "原神", "技能", "共享"}
+        assert sr.alias == {"星铁", "星穹铁道"}
+        assert not ww.alias and other.alias == {"外部别名"}
+        assert "/星铁" in instance._help_text()
+        service = instance.services["ys"]
+        service.search = AsyncMock(return_value=_wiki_page())
+        service.read = AsyncMock(return_value=_wiki_page())
+        await _collect(instance.wiki_command_ys(Event("原神 纳西妲")))
+        event = Event("技能")
+        event.is_at_or_wake_command = True
+        await instance.wiki_followup(event)
+        assert not event.stopped
+        service.read.assert_not_awaited()
+        instance._command_aliases = {"sr": "铁道", "ys": None}
+        await instance.initialize()
+        assert ys.alias == {"已有"} and sr.alias == {"铁道"}
+        assert "/星铁" not in instance._help_text()
+        instance._command_aliases = {}
+        await instance.initialize()
+        assert not sr.alias
+
+    asyncio.run(check())
+
+
 def test_sts2_command_and_tool_use_the_real_service(plugin):
     instance, Event, module = plugin
     relic = {

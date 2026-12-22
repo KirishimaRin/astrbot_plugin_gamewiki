@@ -912,13 +912,15 @@ def source_api(code: str, source: str) -> str:
     raise ValueError("Unsupported wiki source")
 
 
-def parse_alias_config(lines):
-    """Split alias entries into global and per-game maps.
+def parse_alias_config(lines, per_game=None):
+    """Read legacy aliases first, then apply each game's multiline overrides.
 
     ``ys:草神=纳西妲`` binds an alias to one game; entries without a game
     prefix apply everywhere (documented behavior).
     """
     global_aliases, game_aliases = {}, {}
+    if not isinstance(lines, (list, tuple)):
+        lines = []
     for line in lines:
         if isinstance(line, str) and "=" in line:
             target, title = (v.strip() for v in line.split("=", 1))
@@ -930,4 +932,20 @@ def parse_alias_config(lines):
                     game_aliases.setdefault(game, {})[name] = title
                 continue
             global_aliases[target] = title
+
+    if isinstance(per_game, dict):
+        for code, text in per_game.items():
+            if code not in PROFILES or not isinstance(text, str):
+                continue
+            for line in text.splitlines():
+                parts = re.split(r"[=＝]", line, maxsplit=1)
+                if len(parts) != 2:
+                    continue
+                names, title = parts[0], parts[1].strip()
+                if not title or len(title) > 100:
+                    continue
+                for name in re.split(r"[、，,]", names):
+                    name = name.strip()
+                    if name and len(name) <= 60:
+                        game_aliases.setdefault(code, {})[name] = title
     return global_aliases, game_aliases
