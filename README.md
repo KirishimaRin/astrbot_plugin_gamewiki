@@ -4,7 +4,7 @@
 
 查询原神、崩坏：星穹铁道、绝区零、明日方舟、明日方舟：终末地、杀戮尖塔2与鸣潮的角色、卡牌、遗物、技能、材料、配装、卡池和任务资料。支持命令查询与大模型工具调用，向用户返回中文概览、证据卡片与来源链接。明日方舟优先 PRTS，终末地优先 AKEData，杀戮尖塔2使用 Spire Codex，鸣潮优先库街区官方攻略库，其余三款游戏使用 BWIKI。所有公开维基查询均直接调取公开接口，无需 API Key、UID 或游戏账号凭据。
 
-当前版本：**v0.5.6**；作者：**KirishimaRin**；插件标识：`astrbot_plugin_gamewiki`。[更新日志](CHANGELOG.md) · [开发说明](docs/DEVELOPMENT.md) · [改进计划](docs/ROADMAP.md)
+当前版本：**v0.6.0**；作者：**KirishimaRin**；插件标识：`astrbot_plugin_gamewiki`。[更新日志](CHANGELOG.md) · [开发说明](docs/DEVELOPMENT.md) · [改进计划](docs/ROADMAP.md)
 
 ---
 

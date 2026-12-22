@@ -1,6 +1,10 @@
 # 更新日志
 
-## v0.5.6 — 2026-12-13
+## v0.6.0 — 2026-12-22
+
+### 致谢
+
+- 感谢 [@shangzhimingge](https://github.com/shangzhimingge) 在 [#4](https://github.com/KirishimaRin/astrbot_plugin_gamewiki/pull/4) 中贡献的游戏站点勾选、中文指令别名、分游戏自定义昵称及实网 CI 修复。
 
 ### 站点、指令与昵称
 
