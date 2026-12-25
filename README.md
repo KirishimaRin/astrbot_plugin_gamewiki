@@ -4,7 +4,7 @@
 
 查询原神、崩坏：星穹铁道、绝区零、明日方舟、明日方舟：终末地、杀戮尖塔2与鸣潮的角色、卡牌、遗物、技能、材料、配装、卡池和任务资料。支持命令查询与大模型工具调用，向用户返回中文概览、证据卡片与来源链接。明日方舟优先 PRTS，终末地优先 AKEData，杀戮尖塔2使用 Spire Codex，鸣潮优先库街区官方攻略库，其余三款游戏使用 BWIKI。所有公开维基查询均直接调取公开接口，无需 API Key、UID 或游戏账号凭据。
 
-当前版本：**v0.6.0**；作者：**KirishimaRin**；插件标识：`astrbot_plugin_gamewiki`。[更新日志](CHANGELOG.md) · [开发说明](docs/DEVELOPMENT.md) · [改进计划](docs/ROADMAP.md)
+当前版本：**v0.6.1**；作者：**KirishimaRin**；插件标识：`astrbot_plugin_gamewiki`。[更新日志](CHANGELOG.md) · [开发说明](docs/DEVELOPMENT.md) · [改进计划](docs/ROADMAP.md)
 
 ---
 
@@ -61,7 +61,7 @@
 ### 独立模型配置与回退容灾
 - **独立模型设置**：后台提供 `model_provider` 配置项。留空时跟随 AstrBot 会话当前聊天模型；也可自由指定服务提供商专用于维基概览。
 - **双重回退兜底**：独立模型调用失败时，自动回退至会话当前模型；仍失败则降级为纯文本格式的原文摘录。
-- **管理诊断**：运行 `/op doctor` 可查看插件模型配置、回退发生次数、缓存状态与网络退避详情。
+- **管理诊断**：运行 `/wikiop doctor` 可查看插件模型配置、回退发生次数、缓存状态与网络退避详情。
 
 ### 交互引导与多轮追问
 - **查询开始即时提示**：提问通过限流后，插件优先发送“正在查询<游戏>百科，请稍候…”，避免长时间搜索与大模型推理期间静默等待；可通过配置项 `query_notice` 自由开启或关闭。
@@ -150,11 +150,11 @@ https://github.com/KirishimaRin/astrbot_plugin_gamewiki
 发送 `/wikihelp` 查看已启用游戏与通用用法，兼容 `/wiki_help`、`/WIKIHELP`、`/WIKI_HELP`。原 `/ys help` 等游戏帮助入口及空游戏指令改为提示使用 `/wikihelp`。
 
 ### 管理员指令
-管理员（拥有 AstrBot 管理权限）统一通过 `/op` 执行以下管理指令，兼容 `/OP`、`/Op`、`/oP`，管理参数忽略大小写：
-- `/op stats`：查看各游戏上游请求数、缓存命中与合并、解析计数与限流窗口。
-- `/op clear-cache`：清理本地 SQLite 缓存、解析结果与缩略图临时文件。
-- `/op session on|off|status|reset`：控制当前会话是否允许使用百科查询，状态即时持久化。
-- `/op doctor`：本地运行自检，诊断目录读写、缓存健康度、模型提供商状态、回退统计及网络退避状态。
+管理员（拥有 AstrBot 管理权限）统一通过 `/wikiop` 执行以下管理指令，兼容 `/wiki_op`、`/WIKIOP`、`/WIKI_OP`，管理参数忽略大小写：
+- `/wikiop stats`：查看各游戏上游请求数、缓存命中与合并、解析计数与限流窗口。
+- `/wikiop clear-cache`：清理本地 SQLite 缓存、解析结果与缩略图临时文件。
+- `/wikiop session on|off|status|reset`：控制当前会话是否允许使用百科查询，状态即时持久化。
+- `/wikiop doctor`：本地运行自检，诊断目录读写、缓存健康度、模型提供商状态、回退统计及网络退避状态。
 
 ---
 

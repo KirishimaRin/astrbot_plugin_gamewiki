@@ -5,7 +5,7 @@
 ## 项目身份与兼容
 
 - 插件标识、仓库名、安装目录与 ZIP 根目录统一为 `astrbot_plugin_gamewiki`，入口类为 `GameWiki`。
-- 注册七个游戏指令 `ys`、`sr`、`zzz`、`ark`、`zmd`、`sts2`、`ww` 及统一帮助入口 `wikihelp`、管理入口 `op`；`ark` 的游戏代码为 `arknights`。`/op` 管理参数为 `stats`、`clear-cache`、`session`、`doctor`，帮助使用 `/wikihelp`。
+- 注册七个游戏指令 `ys`、`sr`、`zzz`、`ark`、`zmd`、`sts2`、`ww` 及统一帮助入口 `wikihelp`、管理入口 `wikiop`；`ark` 的游戏代码为 `arknights`。`/wikiop` 管理参数为 `stats`、`clear-cache`、`session`、`doctor`，帮助使用 `/wikihelp`。
 - `genshinimpactsearch` 仅用于识别旧持久化目录；旧原神 AI 工具 `genshin_wiki_search/read` 为兼容接口。不要将这些有效兼容代码当作遗留拼写删除。
 - 新配置默认启用七款游戏；已有有效配置保留。游戏指令别名（`command_aliases`）沿用原命令过滤器，条目昵称（`game_aliases`）按游戏隔离并兼容旧版 `aliases`。会话白名单与管理员身份来自 AstrBot，管理员判断使用 `event.is_admin()`。
 - README 描述当前行为，CHANGELOG 记录已发布变更，ROADMAP 只列当前状态与待办。
@@ -413,3 +413,9 @@
 - 新增变更原先追加在 v0.5.2 日志内；发布时拆为独立 v0.5.3 条目，保留 v0.5.2 已发布内容，避免发行说明混入历史版本。
 - 库街区解析维持全局两任务、八项/16 MiB 分节缓存预算；图片下载维持体积、像素和时间上限。发布验收包含取消后容量保护、热缓存复用及 ZIP 小于 16 MB 检查。
 - 发布前验证：pytest 566 passed、2 subtests passed（122.08 秒）；Ruff check/format、AstrBot 4.5.7 与 4.29.3 真实 wheel 契约、核心共享依赖兼容检查通过；安装包 CRC、路径白名单及文件内容一致性核对通过，小于 16 MB。推送 main 和 v0.5.3 标签后，由 CI 完成多 Python 矩阵门禁并创建 Latest Release。
+
+## v0.6.1 版本（管理指令改名为 /wikiop，避免与内置 op 冲突）
+
+- VERSION、metadata、README 与 CHANGELOG 同步为 v0.6.1。
+- AstrBot 内置 `builtinplugin` 自带 `/op` 指令，本插件原 `/op` 与之默认冲突。已将管理员入口统一改为 `/wikiop`，别名对齐 `/wikihelp` 风格为 `{"wiki_op", "WIKIOP", "WIKI_OP"}`，不再注册 `op`/`OP`/`Op`/`oP`。
+- 帮助文案、旧游戏指令重定向提示、参数用法提示、单测、文档（`README.md`、`docs/DEVELOPMENT.md`、`docs/ROADMAP.md`）与 `scripts/check_framework.py` 契约检查同步更新，并显式断言 `op`/`OP` 不再被本插件命令过滤器匹配。

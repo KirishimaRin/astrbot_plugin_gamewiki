@@ -306,14 +306,14 @@ async def main():
             (name, None) for name in ("ys", "sr", "zzz", "ark", "zmd", "sts2", "ww")
         ] + [
             ("wikihelp", {"wiki_help", "WIKIHELP", "WIKI_HELP"}),
-            ("op", {"OP", "Op", "oP"}),
+            ("wikiop", {"wiki_op", "WIKIOP", "WIKI_OP"}),
         ]
         for name in ("wikihelp", "wiki_help", "WIKIHELP", "WIKI_HELP"):
             event = Event(name)
             assert filters[-2].filter(event, {}), name
             assert [r async for r in plugin.wiki_command_help(event)] == []
             assert "/ys 原神" in event.sent[0], name
-        for name in ("op", "OP", "Op", "oP"):
+        for name in ("wikiop", "wiki_op", "WIKIOP", "WIKI_OP"):
             event = Event(f"{name} STATS")
             assert filters[-1].filter(event, {}), name
             denied = [r async for r in plugin.wiki_command_op(event)]
@@ -321,7 +321,15 @@ async def main():
             event.is_admin = lambda: True
             assert [r async for r in plugin.wiki_command_op(event)] == []
             assert len(event.sent) == 1 and "百科运行统计" in event.sent[0], name
-        for invalid in ("wikihelpers", "wiki_help_extra", "OPERATOR"):
+        for invalid in (
+            "wikihelpers",
+            "wiki_help_extra",
+            "wikiops",
+            "wiki_op_extra",
+            "op",
+            "OP",
+            "OPERATOR",
+        ):
             assert not any(f.filter(Event(invalid), {}) for f in filters), invalid
         for old in (
             "原神百科",
@@ -347,7 +355,7 @@ async def main():
         assert [r async for r in plugin.wiki_command_help(help_event)] == []
         assert "/ys 原神" in help_event.sent[0]
         assert f"/sr {module.PROFILES['sr'].name}" in help_event.sent[0]
-        admin_event = Event("op stats")
+        admin_event = Event("wikiop stats")
         assert filters[-1].filter(admin_event, {})
         admin_event.is_admin = lambda: True
         assert [r async for r in plugin.wiki_command_op(admin_event)] == []
@@ -381,9 +389,11 @@ async def main():
             assert "\n\n【章节甲】\n\n" in reply, code
             assert "\n\n来源：\nhttps://" in reply, code
             for word in ("stats", "clear-cache"):
-                denied = [r async for r in plugin.wiki_command_op(Event(f"op {word}"))]
+                denied = [
+                    r async for r in plugin.wiki_command_op(Event(f"wikiop {word}"))
+                ]
                 assert "管理员" in denied[0], (code, word)
-                admin = Event(f"op {word}")
+                admin = Event(f"wikiop {word}")
                 admin.is_admin = lambda: True
                 response = [r async for r in plugin.wiki_command_op(admin)]
                 assert (
@@ -514,7 +524,7 @@ async def main():
                     "llm_tool docstring Args format",
                     "real decorator schemas",
                     "real all-message decorator and event type filter",
-                    "seven game commands, wikihelp and op commands",
+                    "seven game commands, wikihelp and wikiop commands",
                     "configured aliases, wake gating, exact match and cache cleanup",
                     "multi-game commands and routing",
                     "multi-word command",

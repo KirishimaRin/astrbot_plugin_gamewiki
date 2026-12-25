@@ -5,7 +5,7 @@ desc: >-
   查询原神、崩坏：星穹铁道、绝区零、明日方舟、明日方舟：终末地、杀戮尖塔2和鸣潮的角色、装备、材料、技能与攻略。
   在 WebUI 勾选游戏，为每款游戏设置多个指令别名和条目昵称。发送 /wikihelp 查看可用指令。
   支持大模型工具调用、候选选择与分节追问，提供中文概览、证据卡片和来源链接。
-version: "v0.6.0"
+version: "v0.6.1"
 author: KirishimaRin
 repo: https://github.com/KirishimaRin/astrbot_plugin_gamewiki
 astrbot_version: ">=4.5.7,<5"

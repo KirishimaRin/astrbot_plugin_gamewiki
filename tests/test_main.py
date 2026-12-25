@@ -235,7 +235,7 @@ def test_command_alias_conflicts_reload_and_followup(plugin, monkeypatch):
         handler("ys", ys),
         handler("sr", sr),
         handler("ww", ww),
-        handler("op", Command("op")),
+        handler("op", Command("wikiop", "wiki_op")),
         handler("help", Command("wikihelp", "wiki_help")),
         handler("ys", other, "other.plugin"),
     ]
@@ -245,7 +245,7 @@ def test_command_alias_conflicts_reload_and_followup(plugin, monkeypatch):
         SimpleNamespace(star_handlers_registry=registry),
     )
     instance._command_aliases = {
-        "ys": "/原神、原神，技能; 共享, OP wiki_help sr 外部 外部别名 1 无效=名字",
+        "ys": "/原神、原神，技能; 共享, WIKIOP wiki_help sr 外部 外部别名 1 无效=名字",
         "sr": "星铁 共享；／星穹铁道",
         "ww": "鸣潮",
     }
@@ -459,7 +459,7 @@ def test_session_override_persists_to_data_dir(plugin):
     instance, Event, _ = plugin
 
     async def admin(arg):
-        event = Event(f"op session {arg}", origin="test:GroupMessage:7", admin=True)
+        event = Event(f"wikiop session {arg}", origin="test:GroupMessage:7", admin=True)
         async for _ in instance._admin_action(event, "session"):
             pass
         return event
@@ -484,7 +484,7 @@ def test_op_can_disable_inspect_and_restore_game_sessions(plugin, game):
         handler = getattr(instance, f"wiki_command_{game}")
         instance._limited = lambda *args, **kwargs: pytest.fail("admin consumed quota")
         for argument, expected in (("off", False), ("status", False), ("on", True)):
-            event = Event(f"op session {argument}", admin=True)
+            event = Event(f"wikiop session {argument}", admin=True)
             assert [r async for r in instance.wiki_command_op(event)] == []
             assert instance.session_overrides[event.unified_msg_origin] is expected
             assert len(event.sent) == 1
@@ -493,13 +493,13 @@ def test_op_can_disable_inspect_and_restore_game_sessions(plugin, game):
                 query = Event(f"{profile.command} 纳西妲")
                 assert "未启用" in [r async for r in handler(query)][0]
 
-        denied = Event("op session off")
+        denied = Event("wikiop session off")
         assert "管理员" in [r async for r in instance.wiki_command_op(denied)][0]
         assert instance._allowed(denied)
-        invalid = Event("op session invalid", admin=True)
+        invalid = Event("wikiop session invalid", admin=True)
         assert [r async for r in instance.wiki_command_op(invalid)] == []
-        assert "用法" in invalid.sent[0]
-        status = Event("op session", admin=True)
+        assert "用法：/wikiop session" in invalid.sent[0]
+        status = Event("wikiop session", admin=True)
         assert [r async for r in instance.wiki_command_op(status)] == []
         assert "开启" in status.sent[0]
 
@@ -522,7 +522,7 @@ def test_session_switch_survives_reload_for_all_directory_layouts(plugin, layout
         first = type(instance)(object(), {})
         second = None
         try:
-            event = Event("op session off", admin=True)
+            event = Event("wikiop session off", admin=True)
             assert [r async for r in first.wiki_command_op(event)] == []
             selected = (
                 "genshinimpactsearch"
@@ -578,7 +578,7 @@ def test_failed_session_save_keeps_previous_file_and_notifies_admin(plugin):
     original = (instance.data_dir / "session-overrides.json").read_bytes()
 
     async def check():
-        event = Event("op session off", admin=True)
+        event = Event("wikiop session off", admin=True)
         with patch.object(Path, "replace", side_effect=OSError("read-only")):
             assert [r async for r in instance.wiki_command_op(event)] == []
         assert "仅本次运行生效" in event.sent[0]
@@ -896,7 +896,7 @@ def test_doctor_handles_provider_timeout_and_cache_failure(plugin):
         await asyncio.sleep(1)
 
     instance.context = SimpleNamespace(get_current_chat_provider_id=slow)
-    event = Event("op doctor", admin=True)
+    event = Event("wikiop doctor", admin=True)
     assert asyncio.run(_collect(instance.wiki_command_op(event))) == []
     assert "读取失败" in event.sent[0] and "缓存读取：失败" in event.sent[0]
 
@@ -904,7 +904,7 @@ def test_doctor_handles_provider_timeout_and_cache_failure(plugin):
 @pytest.mark.parametrize("whitelist_allows", [False, True])
 def test_session_reset_restores_config_and_persists(plugin, whitelist_allows):
     instance, Event, _ = plugin
-    event = Event("op session reset", admin=True)
+    event = Event("wikiop session reset", admin=True)
     instance.sessions = {event.unified_msg_origin} if whitelist_allows else {"other"}
     instance.session_overrides[event.unified_msg_origin] = not whitelist_allows
     assert asyncio.run(_collect(instance.wiki_command_op(event))) == []
@@ -922,10 +922,10 @@ def test_doctor_is_admin_only_local_and_reports_degradation(plugin):
         client._fetch = AsyncMock(side_effect=AssertionError("unexpected network"))
 
     async def check():
-        denied = await _collect(instance.wiki_command_op(Event("op doctor")))
+        denied = await _collect(instance.wiki_command_op(Event("wikiop doctor")))
         assert "管理员" in denied[0]
         provider.assert_not_awaited()
-        event = Event("op doctor", admin=True)
+        event = Event("wikiop doctor", admin=True)
         instance.session_overrides[event.unified_msg_origin] = False
         assert await _collect(instance.wiki_command_op(event)) == []
         assert "ys, sr" in event.sent[0]
@@ -935,7 +935,7 @@ def test_doctor_is_admin_only_local_and_reports_degradation(plugin):
         for client in instance.clients:
             client._fetch.assert_not_awaited()
         provider.side_effect = RuntimeError("private-provider-detail")
-        event = Event("op doctor", admin=True)
+        event = Event("wikiop doctor", admin=True)
         await _collect(instance.wiki_command_op(event))
         assert (
             "读取失败" in event.sent[0]
@@ -951,7 +951,7 @@ def test_clear_cache_clears_shared_http_cache_once(plugin):
     for service in instance.services.values():
         service.clear_parse_cache = AsyncMock(return_value=2)
     replies = asyncio.run(
-        _collect(instance.wiki_command_op(Event("op clear-cache", admin=True)))
+        _collect(instance.wiki_command_op(Event("wikiop clear-cache", admin=True)))
     )
     instance.cache.clear.assert_awaited_once()
     assert "HTTP 条目 7 条" in replies[0] and "已解析页面 4 个" in replies[0]
@@ -1089,7 +1089,7 @@ def test_doctor_reports_the_plugin_directory_font(plugin):
     directory.mkdir(parents=True)
     font = directory / "MiSans-Regular.ttf"
     font.write_bytes(regular.read_bytes())
-    text = asyncio.run(instance._doctor_text(Event("op doctor")))
+    text = asyncio.run(instance._doctor_text(Event("wikiop doctor")))
     assert str(directory) in text
     assert str(font) in text
     assert "DejaVu Sans" in text
@@ -1359,7 +1359,7 @@ def test_unified_help_lists_enabled_games_and_shared_actions(plugin):
         assert (f"/{profile.command} {profile.name}" in text) == (
             code in instance.services
         )
-    assert text.count("/op stats：") == 1
+    assert text.count("/wikiop stats：") == 1
     assert "session on|off" in text and "session status|reset" in text
 
 
@@ -1381,7 +1381,7 @@ def test_game_admin_parameters_only_redirect_to_op(plugin, game, action):
     event = Event(f"{PROFILES[game].command} {action}", admin=True)
     handler = getattr(instance, f"wiki_command_{game}")
     assert asyncio.run(_collect(handler(event))) == []
-    assert event.sent == [f"管理指令请使用：/op {action}"]
+    assert event.sent == [f"管理指令请使用：/wikiop {action}"]
     instance._admin_action.assert_not_called()
 
 
@@ -1392,9 +1392,9 @@ def test_op_invalid_arguments_do_not_execute_actions(plugin, tail):
     instance, Event, _ = plugin
     instance._admin_action = AsyncMock(side_effect=AssertionError("unexpected action"))
     replies = asyncio.run(
-        _collect(instance.wiki_command_op(Event(f"op {tail}", admin=True)))
+        _collect(instance.wiki_command_op(Event(f"wikiop {tail}", admin=True)))
     )
-    assert len(replies) == 1 and replies[0].startswith("用法：/op")
+    assert len(replies) == 1 and replies[0].startswith("用法：/wikiop")
     instance._admin_action.assert_not_called()
 
 
@@ -1404,7 +1404,7 @@ def test_op_invalid_arguments_do_not_execute_actions(plugin, tail):
 def test_op_rejects_non_admin_before_dispatch(plugin, tail):
     instance, Event, _ = plugin
     instance._admin_action = AsyncMock(side_effect=AssertionError("unexpected action"))
-    replies = asyncio.run(_collect(instance.wiki_command_op(Event(f"op {tail}"))))
+    replies = asyncio.run(_collect(instance.wiki_command_op(Event(f"wikiop {tail}"))))
     assert len(replies) == 1 and "仅限 AstrBot 管理员" in replies[0]
     instance._admin_action.assert_not_called()
 
@@ -1422,11 +1422,13 @@ def test_help_alias_registration_and_permissions(plugin, name):
     assert len(denied) == 1 and "当前会话未启用" in denied[0]
 
 
-@pytest.mark.parametrize("name", ["op", "OP", "Op", "oP"])
+@pytest.mark.parametrize("name", ["wikiop", "wiki_op", "WIKIOP", "WIKI_OP"])
 def test_op_alias_registration_accepts_uppercase_actions_and_checks_admin(plugin, name):
     instance, Event, _ = plugin
     handler = instance.wiki_command_op
-    assert name in {handler.command_name, *handler.command_aliases}
+    registered = {handler.command_name, *handler.command_aliases}
+    assert name in registered
+    assert "op" not in {item.casefold() for item in registered}
     instance.cache.clear = AsyncMock(return_value=0)
     for service in instance.services.values():
         service.clear_parse_cache = AsyncMock(return_value=0)
@@ -1448,9 +1450,11 @@ def test_uppercase_admin_action_with_extra_argument_does_not_clear_cache(plugin)
     instance, Event, _ = plugin
     instance.cache.clear = AsyncMock()
     replies = asyncio.run(
-        _collect(instance.wiki_command_op(Event("/OP CLEAR-CACHE extra", admin=True)))
+        _collect(
+            instance.wiki_command_op(Event("/WIKIOP CLEAR-CACHE extra", admin=True))
+        )
     )
-    assert replies == ["用法：/op clear-cache"]
+    assert replies == ["用法：/wikiop clear-cache"]
     instance.cache.clear.assert_not_awaited()
 
 
@@ -1524,7 +1528,7 @@ def test_default_all_games_doctor_is_complete_and_local(tmp_path):
                 "httpx.AsyncClient.send",
                 AsyncMock(side_effect=AssertionError("doctor must not request HTTP")),
             ):
-                event = Event("op doctor", admin=True)
+                event = Event("wikiop doctor", admin=True)
                 await _collect(instance.wiki_command_op(event))
                 assert len(event.sent) == 1
                 assert set(instance.services) == set(PROFILES)

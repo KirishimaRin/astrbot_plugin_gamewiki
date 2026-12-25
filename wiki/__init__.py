@@ -1,3 +1,3 @@
 """Framework-independent game wiki retrieval service."""
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"

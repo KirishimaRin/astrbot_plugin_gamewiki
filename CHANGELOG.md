@@ -1,5 +1,13 @@
 # 更新日志
 
+## v0.6.1 — 2026-12-26
+
+### 管理员指令改名，修复与 AstrBot 内置 `/op` 冲突
+
+- **管理员入口迁移至 `/wikiop`**：将独立管理员指令由 `/op` 更改为 `/wikiop`（支持 `stats`、`clear-cache`、`doctor`、`session on|off|status|reset`），彻底避免与 AstrBot 内置 `builtinplugin` 的 `/op` 指令产生默认冲突。
+- **别名对齐与冲突防护**：`/wikiop` 别名调整为 `/wiki_op`、`/WIKIOP`、`/WIKI_OP`（与 `/wikihelp` 保持一致），不再注册 `op`/`OP`/`Op`/`oP`；管理参数继续忽略大小写并保持原有 AstrBot 管理员鉴权逻辑。
+- **提示文案与文档同步**：更新 `/wikihelp` 帮助清单、游戏入口旧管理参数重定向提示、参数用法提示，以及 `README.md`、`docs/DEVELOPMENT.md`、`docs/ROADMAP.md` 与框架契约检查（显式断言 `op`/`OP` 不再被本插件匹配）。
+
 ## v0.6.0 — 2026-12-22
 
 ### 致谢
